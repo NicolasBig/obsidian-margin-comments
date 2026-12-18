@@ -1,0 +1,145 @@
+body {
+	--nc-color: var(--color-accent); /* remplacée par la couleur de l'auteur sur chaque carte / passage */
+	--nc-width: 280px;
+	--nc-gap: 48px;
+}
+
+/* La colonne de cartes défile avec le texte. */
+.cm-editor.nc-has .cm-scroller { position: relative; }
+.nc-layer { position: absolute; top: 0; width: var(--nc-width); z-index: 2; }
+
+/* On décale le texte vers la gauche pour faire de la place à la colonne. */
+body:not(.nc-off) .markdown-source-view.mod-cm6 .cm-editor.nc-has .cm-sizer {
+	max-width: min(var(--file-line-width, 50rem), max(15rem, calc(100% - var(--nc-width) - var(--nc-gap))));
+	margin-left: max(0px, calc((100% - var(--file-line-width, 50rem) - var(--nc-width) - var(--nc-gap)) / 2));
+	margin-right: auto;
+}
+
+.nc-card {
+	position: absolute;
+	left: 0;
+	right: 0;
+	padding: 10px 12px;
+	background: var(--background-primary);
+	border: 1px solid var(--background-modifier-border);
+	border-radius: 10px;
+	box-shadow: var(--shadow-s);
+	font-size: var(--font-ui-small);
+	cursor: pointer;
+}
+.nc-card { transition: top 160ms ease, transform 120ms ease, box-shadow 120ms ease, border-color 120ms ease; }
+/* Carte sélectionnée : bordure et fond à la couleur de l'auteur, posée à la hauteur de son passage. */
+.nc-card.is-active {
+	z-index: 1;
+	border-color: var(--nc-color);
+	background: color-mix(in srgb, var(--nc-color) 8%, var(--background-primary));
+	box-shadow: 0 0 0 1px var(--nc-color), var(--shadow-l);
+}
+/* Bref éclat au moment où on la sélectionne (clic sur la bulle, le passage ou la carte). */
+.nc-card.nc-flash { animation: nc-flash 700ms ease-out; }
+@keyframes nc-flash {
+	0% { box-shadow: 0 0 0 6px color-mix(in srgb, var(--nc-color) 45%, transparent), var(--shadow-l); }
+	100% { box-shadow: 0 0 0 1px var(--nc-color), var(--shadow-l); }
+}
+.nc-card.is-resolved { opacity: 0.55; }
+.nc-card.is-resolved:not(.is-active) .nc-entry + .nc-entry { display: none; }
+
+.nc-entry + .nc-entry { /* réponses : en retrait, avec un filet à gauche */
+	margin-top: 8px;
+	margin-left: 12px;
+	padding-left: 8px;
+	border-left: 2px solid var(--background-modifier-border);
+}
+.nc-entry { position: relative; }
+.nc-head { display: flex; align-items: center; gap: 6px; white-space: nowrap; }
+.nc-author { font-weight: 600; color: var(--nc-color); }
+.nc-author::before {
+	content: "";
+	display: inline-block;
+	width: 8px;
+	height: 8px;
+	margin-right: 6px;
+	border-radius: 50%;
+	background: var(--nc-color);
+}
+.nc-date, .nc-resolved { color: var(--text-faint); font-size: var(--font-ui-smaller); }
+/* Boutons par-dessus l'en-tête : ils n'écrasent pas le nom quand ils sont cachés. */
+.nc-btns { position: absolute; top: -2px; right: 0; background: var(--background-primary); display: flex; gap: 2px; opacity: 0; transition: opacity 120ms ease; }
+.nc-card:hover .nc-btns, .nc-card.is-active .nc-btns { opacity: 1; }
+.nc-btns .clickable-icon { padding: 2px; }
+.nc-btns .svg-icon { width: 14px; height: 14px; }
+.nc-text { margin-top: 4px; white-space: pre-wrap; color: var(--text-normal); user-select: text; }
+
+/* Le passage commenté (en plus du surlignage natif ==…==). */
+/* Le passage commenté : la couleur de l'auteur, pâle ; plus soutenue quand la carte est sélectionnée. */
+.nc-hl {
+	background-color: color-mix(in srgb, var(--nc-color) 22%, transparent);
+	border-bottom: 2px solid var(--nc-color);
+	border-radius: 2px;
+}
+.nc-hl.is-active {
+	background-color: color-mix(in srgb, var(--nc-color) 45%, transparent);
+	box-shadow: 0 0 0 2px color-mix(in srgb, var(--nc-color) 45%, transparent);
+}
+.nc-hl.is-resolved { background-color: transparent; border-bottom: 1px dashed var(--nc-color); }
+/* le jaune natif de ==…== laisse la place à la couleur de l'auteur */
+.cm-highlight:has(> .nc-hl), .nc-hl .cm-highlight { background-color: transparent !important; }
+
+/* Petite bulle à la place du %%…%% en Live Preview. */
+.nc-badge {
+	display: inline-flex;
+	align-items: center;
+	gap: 2px;
+	margin-left: 2px;
+	color: var(--nc-color);
+	font-size: var(--font-ui-smaller);
+	vertical-align: super;
+	cursor: pointer;
+}
+.nc-badge .svg-icon { width: 12px; height: 12px; }
+/* un snippet du coffre force la couleur des icônes ([class*=ribbon] svg) : on reprend la main */
+.cm-line .nc-badge svg, .cm-line .nc-badge svg * { color: var(--nc-color) !important; stroke: var(--nc-color) !important; }
+
+.nc-input { width: 100%; min-height: 6em; resize: vertical; }
+
+/* Zone de saisie dans la marge. */
+.nc-composer { cursor: default; }
+.nc-title { font-weight: 600; color: var(--text-muted); margin-bottom: 6px; }
+.nc-composer .nc-input { min-height: 4em; font-size: var(--font-ui-small); }
+.nc-bar { display: flex; justify-content: flex-end; gap: 6px; margin-top: 6px; }
+.nc-bar button { font-size: var(--font-ui-smaller); padding: 2px 10px; height: auto; }
+
+/* Mode commentaire désactivé (bouton du ruban). */
+body.nc-off .nc-layer, body.nc-off .nc-badge { display: none; }
+body.nc-off .nc-hl { border-bottom: none; background-color: transparent; }
+
+/* @Prénom dans le texte d'un commentaire. */
+.nc-mention { color: var(--text-accent); font-weight: 600; }
+
+/* Panneau « Pour moi ». */
+.nc-inbox { padding: 10px; }
+.nc-inbox-title { font-weight: 600; color: var(--text-muted); margin-bottom: 10px; }
+.nc-inbox .nc-card { position: static; margin-bottom: 8px; }
+.nc-inbox .nc-card:hover { border-color: var(--nc-color); }
+.nc-inbox-note { font-size: var(--font-ui-smaller); color: var(--text-muted); margin-bottom: 2px; }
+.nc-inbox-passage {
+	margin-bottom: 4px;
+	padding-left: 6px;
+	border-left: 2px solid var(--nc-color);
+	color: var(--text-muted);
+	font-style: italic;
+}
+.nc-status:empty { display: none; }
+
+/* Cartes repliées : au repos, deux lignes de texte et le nombre de réponses ; la carte sélectionnée montre tout. */
+.nc-card:not(.is-active) .nc-text {
+	display: -webkit-box;
+	-webkit-box-orient: vertical;
+	-webkit-line-clamp: 2;
+	overflow: hidden;
+}
+.nc-card:not(.is-active) .nc-entry + .nc-entry { display: none; }
+.nc-more { margin-top: 4px; font-size: var(--font-ui-smaller); color: var(--nc-color); }
+.nc-card.is-active .nc-more, .nc-card.is-resolved .nc-more { display: none; }
+/* la carte sélectionnée se pose sans glisser (la note défile sous elle) ; les autres glissent */
+.nc-card.is-active { transition-property: box-shadow, border-color; }

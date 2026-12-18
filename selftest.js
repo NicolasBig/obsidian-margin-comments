@@ -1,0 +1,46 @@
+// node selftest.js — vérifie le parseur (obsidian/codemirror simulés)
+const Module = require("module"), load = Module._load;
+Module._load = (n, ...a) => (["obsidian", "@codemirror/view", "@codemirror/state"].includes(n)
+	? new Proxy({}, { get: () => class { static define() { return {}; } static fromClass() {} } }) : load(n, ...a));
+const { parse, enabled, setProps, commentsKey, mentionRe } = require("./main.js"), assert = require("assert");
+const doc = "Le ==PARP1==%%a1b2 Nicolas Bigot · 2026-11-23 : vérifier%%%%a1b2 Moi · 2026-11-24 : ok%% est %%note libre%% x ==y==%%zz99 ✓ A · 2026-01-01 : fini%%";
+const t = parse(doc);
+assert.equal(t.length, 3);
+assert.equal(doc.slice(t[0].hl.from, t[0].hl.to), "==PARP1==");
+assert.equal(t[0].replies.length, 1);
+assert.equal(t[0].replies[0].text, "ok");
+assert.equal(t[1].root.id, null);
+assert.equal(t[1].root.text, "note libre");
+assert.equal(t[1].hl, null);
+assert.ok(t[2].root.resolved);
+assert.equal(doc.slice(t[2].hl.from, t[2].hl.to), "==y==");
+const c2 = parse("==x==%%ab12 Marie · 2026-11-23 · #1e90ff : bleu%%")[0];
+assert.equal(c2.root.color, "#1e90ff");
+assert.equal(c2.root.text, "bleu");
+assert.equal(t[0].root.color, null);
+// propriétés
+const ap = (text, cs) => [].concat(cs).sort((a, b) => b.from - a.from).reduce((s, c) => s.slice(0, c.from) + c.insert + s.slice(c.to ?? c.from), text);
+const on = (d) => ap(d, setProps(d, { [commentsKey(d)]: "true" }));
+assert.equal(enabled("texte"), false);
+assert.equal(enabled("---\ncomments: true\n---\nx"), true);
+assert.equal(enabled("---\ncommentaires: false\n---\nx"), false);
+for (const d of ["x", "---\ntags: [a]\n---\nx", "---\ntags: a\ncomments: false\n---\nx", "---\ncommentaires: non\n---\nx"]) assert.ok(enabled(on(d)), d);
+assert.equal(on("---\ntags: a\n---\nx"), "---\ntags: a\ncomments: true\n---\nx");
+const sig = { "modifié par": "Marie Curie", "modifié le": "2026-11-23" };
+const d1 = ap("x", setProps("x", sig));
+assert.equal(d1, "---\nmodifié par: Marie Curie\nmodifié le: 2026-11-23\n---\nx");
+assert.equal(setProps(d1, sig), null); // déjà signé aujourd'hui : rien
+assert.equal(ap(d1, setProps(d1, { "modifié par": "Nicolas Bigot" })), "---\nmodifié par: Nicolas Bigot\nmodifié le: 2026-11-23\n---\nx");
+// mentions
+const re = mentionRe("Marie Curie");
+assert.ok(re.test("voir @Marie") && re.test("@marie_curie ?") && !re.test("@Mariette"));
+console.log("✓ selftest OK");
+
+// marge : la carte sélectionnée reste à la hauteur de son passage, les autres s'écartent sans se chevaucher
+{
+	const { stack } = require("./main.js");
+	const it = [{ y: 100, h: 50 }, { y: 110, h: 50 }, { y: 120, h: 50 }];
+	assert.deepEqual(stack(it, -1), [100, 158, 216]); // aucune sélection : empilées vers le bas
+	assert.deepEqual(stack(it, 2), [4, 62, 120]); // la 3e reste à 120, les autres remontent
+	assert.deepEqual(stack([{ y: 10, h: 50 }, { y: 20, h: 50 }], 1), [-38, 20]); // la carte focus garde sa hauteur, même en haut de note
+}

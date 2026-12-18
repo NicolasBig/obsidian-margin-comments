@@ -1,0 +1,9 @@
+{
+  "id": "margin-comments-lab",
+  "name": "Margin comments",
+  "version": "0.2.0",
+  "minAppVersion": "1.7.2",
+  "description": "Commentaires natifs %%…%% affichés en cartes dans la marge, sur un passage ==surligné==.",
+  "author": "Nicolas Bigot",
+  "isDesktopOnly": false
+}
