@@ -333,15 +333,16 @@ module.exports = class MarginComments extends Plugin {
 						const sd = view.scrollDOM, sr = sd.getBoundingClientRect();
 						const top0 = view.contentDOM.getBoundingClientRect().top - sr.top + sd.scrollTop;
 						const sizer = sd.querySelector(".cm-sizer") || view.contentDOM;
-						const left = Math.min(sizer.offsetLeft + sizer.offsetWidth + 24, sd.clientWidth - this.layer.offsetWidth - 8);
+						const fly = parseFloat(getComputedStyle(sd).getPropertyValue("--flyover-width")) || 0; // minimap Flyover à droite
+						const left = Math.min(sizer.offsetLeft + sizer.offsetWidth + 24, sd.clientWidth - this.layer.offsetWidth - 8 - fly);
 						// la zone de saisie se range juste sous la carte de même hauteur
 						const items = this.cards.map((c) => ({ el: c.el, pos: anchorOf(c.t), k: 0 }));
 						if (this.comp) items.push({ el: this.comp.el, pos: this.comp.anchor, k: 1 });
 						items.sort((a, b) => a.pos - b.pos || a.k - b.k);
 						// repère : la carte sélectionnée, sinon la dernière sélectionnée (la colonne ne se réorganise pas quand on la quitte)
-							const act = view.state.field(activeField, false);
-							if (act) this.lastKey = act;
-							const focusEl = this.comp ? this.comp.el : (this.cards.find((c) => c.t.key === this.lastKey) || {}).el;
+						const act = view.state.field(activeField, false);
+						if (act) this.lastKey = act;
+						const focusEl = this.comp ? this.comp.el : (this.cards.find((c) => c.t.key === this.lastKey) || {}).el;
 						return { left, focus: items.findIndex((it) => it.el === focusEl),
 							items: items.map((it) => ({ el: it.el, y: top0 + view.lineBlockAt(it.pos).top, h: it.el.offsetHeight })) };
 					},

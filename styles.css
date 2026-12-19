@@ -10,8 +10,9 @@ body {
 
 /* On décale le texte vers la gauche pour faire de la place à la colonne. */
 body:not(.nc-off) .markdown-source-view.mod-cm6 .cm-editor.nc-has .cm-sizer {
-	max-width: min(var(--file-line-width, 50rem), max(15rem, calc(100% - var(--nc-width) - var(--nc-gap))));
-	margin-left: max(0px, calc((100% - var(--file-line-width, 50rem) - var(--nc-width) - var(--nc-gap)) / 2));
+	/* --flyover-width : place prise par la minimap Flyover à droite, s'il y en a une */
+	max-width: min(var(--file-line-width, 50rem), max(15rem, calc(100% - var(--nc-width) - var(--nc-gap) - var(--flyover-width, 0px))));
+	margin-left: max(0px, calc((100% - var(--file-line-width, 50rem) - var(--nc-width) - var(--nc-gap) - var(--flyover-width, 0px)) / 2));
 	margin-right: auto;
 }
 
