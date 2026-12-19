@@ -23,7 +23,7 @@ Comments go to the margin only in notes whose `comments` (or `commentaires`) pro
 - **Cards**: at rest, each card shows the author, the date, the first two lines of the comment and the number of replies. A click on the card, on the small bubble in the text or on the highlighted passage opens the whole thread.
 - **Placement**: the selected card sits level with its passage; the other cards move above and below it without overlapping. A click on a card keeps it under the mouse and scrolls the note so the passage faces it. Leaving a card does not rearrange the column.
 - **Reply, resolve, edit, delete** from the buttons of each card.
-- **Mentions**: `@Firstname` in a comment puts it in that person's **Pour moi** panel (ribbon, command or status bar), until they reply or the thread is resolved.
+- **Mentions**: `@Firstname` in a comment puts it in the **Pour moi** panel (ribbon, command or status bar) of everyone with that first name, until they reply or the thread is resolved. `@Firstname_Lastname` targets one person only.
 - **Signature**: each note you change gets the properties `modifié par` and `modifié le`, at most once a day per person (can be turned off).
 - The ribbon button shows or hides all comments.
 

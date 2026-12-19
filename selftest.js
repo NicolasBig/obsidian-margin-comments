@@ -61,3 +61,21 @@ assert.equal(parse("==a==%%ab12 Marie · 2026-11-23 : lancer `make` ici%%")[0].r
 	assert.deepEqual(back("rendement de 50%"), [1, "rendement de 50%", ""]);
 	assert.deepEqual(back("a %%% b"), [1, "a % b", ""]);
 }
+
+// un nom d'auteur ne peut pas casser le format « id Auteur · date : texte »
+{
+	const { authorName, line } = require("./main.js");
+	assert.equal(authorName("  Marie · Curie % "), "Marie Curie");
+	assert.equal(authorName("✓ Paul"), "Paul"); // « ✓ » au début se lirait « résolu »
+	assert.equal(authorName(" % "), "Moi");
+	const d = "==x==" + line({ id: "ab12", author: authorName("A · B%"), date: "2026-01-01", text: "ok" });
+	assert.equal(parse(d)[0].root.author, "A B");
+}
+// @Prénom_Nom vise une seule personne ; @Prénom reste valable pour tous ceux qui ont ce prénom
+{
+	const re = mentionRe("Marie Curie");
+	assert.ok(re.test("@Marie_Curie") && re.test("@Marie"));
+	assert.ok(!re.test("@Marie_Dupont"), "@Marie_Dupont ne vise pas Marie Curie");
+	assert.ok(!re.test("@Marie-Claire"));
+	assert.ok(mentionRe("Jean-Pierre Dupont").test("@jean-pierre_dupont"));
+}

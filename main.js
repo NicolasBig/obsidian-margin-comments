@@ -22,6 +22,8 @@ const today = () => new Date().toLocaleDateString("sv"); // AAAA-MM-JJ
 const line = (c) => (c.id
 	? `%%${c.id} ${c.resolved ? "✓ " : ""}${c.author} · ${c.date}${c.color ? " · " + c.color : ""} : ${c.text}%%`
 	: `%%${c.text}%%`);
+// nom d'auteur sûr pour le format : ni « · » ni « % », pas de « ✓ » au début (il se lirait « résolu »)
+const authorName = (v) => v.replace(/[·%]/g, " ").replace(/^[\s✓]+/, "").replace(/\s+/g, " ").trim() || "Moi";
 const fmt = (id, author, color, text) => line({ id, author, color, date: today(), text: clean(text) });
 // commentaire sans couleur (ancien format) : couleur tirée du nom, identique partout
 let ME = null; // le plugin : mes anciens commentaires sans couleur prennent ma couleur
@@ -104,9 +106,11 @@ const setProps = (text, props) => {
 	if (add) ch.push({ from: 4 + fm[1].length, insert: add });
 	return ch.length ? ch : null;
 };
-// « @Marie » ou « @Marie_Curie » vise l'auteur « Marie Curie »
-// ponytail: on compare au prénom ; deux personnes de même prénom recevraient les mêmes mentions
-const mentionRe = (author) => new RegExp("@" + reEsc(author.split(/\s+/)[0]) + "(?![\\p{L}])", "iu");
+// « @Marie_Curie » vise la seule Marie Curie ; « @Marie » vise toutes les personnes prénommées Marie
+const mentionRe = (author) => {
+	const parts = author.trim().split(/\s+/).map(reEsc);
+	return new RegExp(`@(?:${parts.join("_")}|${parts[0]})(?![\\p{L}_-])`, "iu");
+};
 const renderText = (el, text) => {
 	let i = 0;
 	for (const m of text.matchAll(MENTION)) {
@@ -142,6 +146,7 @@ class Badge extends WidgetType {
 module.exports = class MarginComments extends Plugin {
 	async onload() {
 		this.settings = Object.assign({ author: "Moi", show: true, sign: true }, await this.loadData());
+		this.settings.author = authorName(this.settings.author);
 		this.signTimers = {};
 		const plugin = this;
 		ME = this;
@@ -201,29 +206,43 @@ module.exports = class MarginComments extends Plugin {
 				return Decoration.set(out, true);
 			}
 
+			// Cartes gardées d'une frappe à l'autre : seule une carte dont le contenu change est refaite.
+			// Les boutons lisent le fil à jour au moment du clic (card.t), jamais des positions d'avant la frappe.
 			render(flash = false) {
 				const act = this.view.state.field(activeField, false);
-				(this.cards || []).forEach((c) => c.el.remove());
+				const old = new Map((this.cards || []).map((c) => [c.sig, c]));
 				this.cards = this.threads.map((t) => {
-					const el = this.layer.createDiv({
-						cls: "nc-card" + (t.root.resolved ? " is-resolved" : "") + (act === t.key ? " is-active" + (flash ? " nc-flash" : "") : ""),
-					});
-					el.style.setProperty("--nc-color", colorOf(t.root));
-					[t.root, ...t.replies].forEach((c, i) => this.entry(el, t, c, i === 0));
-					// carte repliée : seul le début du commentaire, et le nombre de réponses (tout s'affiche au clic)
-					if (t.replies.length) el.createDiv({ cls: "nc-more", text: `${t.replies.length} réponse${t.replies.length > 1 ? "s" : ""}` });
-					el.onmousedown = (e) => {
-						if (e.target.closest("button")) return;
-						// la carte reste sous la souris : c'est la note qui défile pour amener le passage en face d'elle
-						// (même calcul que place() : haut de la ligne du passage)
-						const sd = this.view.scrollDOM, lineTop = this.view.contentDOM.getBoundingClientRect().top + this.view.lineBlockAt(anchorOf(t)).top;
-						const delta = lineTop - el.getBoundingClientRect().top;
-						this.view.dispatch({ effects: setActive.of(t.key) });
-						sd.scrollTop += delta;
-					};
-					return { el, t };
+					const all = [t.root, ...t.replies];
+					const sig = JSON.stringify([t.key, !!t.root.resolved, all.map((c) => [c.author, c.date, c.text, colorOf(c)])]);
+					let card = old.get(sig);
+					if (card) old.delete(sig);
+					else card = this.card(t, sig);
+					card.t = t;
+					card.el.toggleClass("is-active", act === t.key);
+					card.el.toggleClass("nc-flash", flash && act === t.key);
+					return card;
 				});
+				old.forEach((c) => c.el.remove());
 				this.place();
+			}
+
+			card(t, sig) {
+				const el = this.layer.createDiv({ cls: "nc-card" + (t.root.resolved ? " is-resolved" : "") });
+				const card = { el, t, sig };
+				el.style.setProperty("--nc-color", colorOf(t.root));
+				[t.root, ...t.replies].forEach((c, i) => this.entry(el, card, c, i));
+				// carte repliée : seul le début du commentaire, et le nombre de réponses (tout s'affiche au clic)
+				if (t.replies.length) el.createDiv({ cls: "nc-more", text: `${t.replies.length} réponse${t.replies.length > 1 ? "s" : ""}` });
+				el.onmousedown = (e) => {
+					if (e.target.closest("button")) return;
+					// la carte reste sous la souris : c'est la note qui défile pour amener le passage en face d'elle
+					// (même calcul que place() : haut de la ligne du passage)
+					const sd = this.view.scrollDOM, lineTop = this.view.contentDOM.getBoundingClientRect().top + this.view.lineBlockAt(anchorOf(card.t)).top;
+					const delta = lineTop - el.getBoundingClientRect().top;
+					this.view.dispatch({ effects: setActive.of(card.t.key) });
+					sd.scrollTop += delta;
+				};
+				return card;
 			}
 
 			activate() {
@@ -235,8 +254,8 @@ module.exports = class MarginComments extends Plugin {
 				this.place();
 			}
 
-			entry(el, t, c, isRoot) {
-				const row = el.createDiv("nc-entry"), head = row.createDiv("nc-head");
+			entry(el, card, c, i) {
+				const isRoot = i === 0, row = el.createDiv("nc-entry"), head = row.createDiv("nc-head");
 				row.style.setProperty("--nc-color", colorOf(c));
 				if (c.author) {
 					head.createSpan({ cls: "nc-author", text: c.author });
@@ -244,17 +263,18 @@ module.exports = class MarginComments extends Plugin {
 				}
 				if (isRoot && c.resolved) head.createSpan({ cls: "nc-resolved", text: "Résolu" });
 				const btns = head.createDiv("nc-btns");
+				// fil et commentaire tels qu'ils sont dans la note au moment du clic
 				const btn = (icon, label, fn) => {
 					const b = btns.createEl("button", { cls: "clickable-icon", attr: { "aria-label": label } });
 					setIcon(b, icon);
-					b.onclick = (e) => { e.stopPropagation(); fn(); };
+					b.onclick = (e) => { e.stopPropagation(); const t = card.t; fn(t, [t.root, ...t.replies][i]); };
 				};
 				if (c.id && isRoot) {
-					btn("reply", "Répondre", () => this.reply(t));
-					btn(c.resolved ? "rotate-ccw" : "check", c.resolved ? "Rouvrir" : "Résoudre", () => this.resolve(t));
+					btn("reply", "Répondre", (t) => this.reply(t));
+					btn(c.resolved ? "rotate-ccw" : "check", c.resolved ? "Rouvrir" : "Résoudre", (t) => this.resolve(t));
 				}
-				btn("pencil", "Modifier", () => this.edit(t, c));
-				btn("trash-2", "Supprimer", () => this.remove(t, c, isRoot));
+				btn("pencil", "Modifier", (t, cur) => this.edit(t, cur));
+				btn("trash-2", "Supprimer", (t, cur) => this.remove(t, cur, isRoot));
 				renderText(row.createDiv("nc-text"), c.text);
 			}
 
@@ -541,7 +561,7 @@ class Tab extends PluginSettingTab {
 		this.containerEl.empty();
 		new Setting(this.containerEl).setName("Auteur").setDesc("Nom écrit dans les nouveaux commentaires.")
 			.addText((t) => t.setValue(this.plugin.settings.author).onChange(async (v) => {
-				this.plugin.settings.author = v.trim() || "Moi";
+				this.plugin.settings.author = authorName(v);
 				await this.plugin.saveData(this.plugin.settings);
 			}));
 		new Setting(this.containerEl).setName("Signer mes modifications")
@@ -564,4 +584,4 @@ class Tab extends PluginSettingTab {
 	}
 }
 
-Object.assign(module.exports, { parse, enabled, setProps, commentsKey, mentionRe, stack, clean, line }); // pour selftest.js
+Object.assign(module.exports, { parse, enabled, setProps, commentsKey, mentionRe, stack, clean, line, authorName }); // pour selftest.js
