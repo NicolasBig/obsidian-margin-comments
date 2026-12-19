@@ -16,7 +16,8 @@ const CMT = /%%([^\n]*?)%%/g; // ponytail: commentaires sur une ligne seulement 
 // la couleur de l'auteur voyage avec le commentaire : même rendu sur tous les ordinateurs
 const META = /^([a-z0-9]{4}) (✓ )?(.+?) · (\d{4}-\d{2}-\d{2})(?: · (#[0-9a-fA-F]{6}))? : ([\s\S]*)$/;
 
-const clean = (s) => s.replace(/%%/g, "%").replace(/\s*\n\s*/g, " ").trim();
+// « %% » fermerait le commentaire : jamais deux % de suite ; un % final est suivi d'une espace (« 50% » + « %% » = « 50%%% »)
+const clean = (s) => s.replace(/%{2,}/g, "%").replace(/\s*\n\s*/g, " ").trim().replace(/%$/, "% ");
 const today = () => new Date().toLocaleDateString("sv"); // AAAA-MM-JJ
 const line = (c) => (c.id
 	? `%%${c.id} ${c.resolved ? "✓ " : ""}${c.author} · ${c.date}${c.color ? " · " + c.color : ""} : ${c.text}%%`
@@ -39,13 +40,18 @@ const newId = (doc) => {
 	return id;
 };
 
+// blocs ``` ou ~~~ (jusqu'à la fin si non fermés) et `code en ligne` : Obsidian n'y voit pas de commentaire
+const CODE = /^(`{3,}|~{3,})[^\n]*\n(?:[\s\S]*?^\1[ \t]*$|[\s\S]*)|`[^`\n]+`/gm;
+// même longueur, sauts de ligne gardés : les positions trouvées valent pour le texte d'origine
+const hideCode = (text) => text.replace(CODE, (m) => m.replace(/[^\n]/g, " "));
+
 function parse(text) {
 	const byId = new Map(), list = [];
-	for (const m of text.matchAll(CMT)) {
-		const from = m.index, to = from + m[0].length, x = META.exec(m[1]);
+	for (const m of hideCode(text).matchAll(CMT)) {
+		const from = m.index, to = from + m[0].length, body = text.slice(from + 2, to - 2), x = META.exec(body);
 		const c = x
 			? { from, to, id: x[1], resolved: !!x[2], author: x[3], date: x[4], color: x[5] || null, text: x[6] }
-			: { from, to, id: null, text: m[1].trim() };
+			: { from, to, id: null, text: body.trim() };
 		if (c.id && byId.has(c.id)) { byId.get(c.id).replies.push(c); continue; }
 		const t = { key: c.id || "p" + from, root: c, replies: [], hl: null };
 		if (text.slice(from - 2, from) === "==") { // ==passage== juste avant le commentaire
@@ -269,7 +275,7 @@ module.exports = class MarginComments extends Plugin {
 				};
 				const cancel = () => { this.close(); this.view.focus(); };
 				ta.onkeydown = (e) => {
-					if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); ok(); }
+					if (e.key === "Enter" && !e.shiftKey && !e.isComposing) { e.preventDefault(); ok(); }
 					else if (e.key === "Escape") { e.preventDefault(); cancel(); }
 				};
 				const bar = el.createDiv("nc-bar");
@@ -299,7 +305,10 @@ module.exports = class MarginComments extends Plugin {
 				});
 			}
 
-			change(changes) { this.view.dispatch({ changes: [].concat(changes).sort((a, b) => a.from - b.from), userEvent: "input.comment" }); }
+			change(changes) {
+				this.view.dispatch({ changes: [].concat(changes).sort((a, b) => a.from - b.from), userEvent: "input.comment" });
+				this.scheduleSign(); // le clic a eu lieu dans la marge : l'éditeur n'a pas le focus, update() ne signerait pas
+			}
 			reply(t) {
 				const last = t.replies[t.replies.length - 1] || t.root;
 				this.compose("Répondre", "", anchorOf(t), last.to, last.to, false, (txt, from) =>
@@ -372,6 +381,7 @@ module.exports = class MarginComments extends Plugin {
 		this.registerEvent(this.app.workspace.on("editor-menu", (menu, ed) =>
 			menu.addItem((i) => i.setTitle("Ajouter un commentaire").setIcon("message-square-plus").onClick(() => this.add(ed)))));
 		this.addSettingTab(new Tab(this));
+		this.registerEvent(this.app.workspace.on("css-change", () => { this.accent = null; }));
 
 		// « Pour moi » : panneau des commentaires qui me mentionnent, tenu à jour à chaque modification du coffre
 		this.inbox = new Map(); // chemin → éléments
@@ -425,6 +435,7 @@ module.exports = class MarginComments extends Plugin {
 	}
 
 	async scanAll() {
+		this.inboxFor = this.settings.author;
 		this.inbox.clear();
 		for (const f of this.app.vault.getMarkdownFiles()) {
 			const fm = (this.app.metadataCache.getFileCache(f) || {}).frontmatter;
@@ -476,8 +487,9 @@ module.exports = class MarginComments extends Plugin {
 	}
 
 	// ma couleur : celle choisie dans les réglages, sinon la couleur d'accent d'Obsidian (en #rrggbb)
+	// (appelée à chaque frappe pour chaque carte : on garde la couleur d'accent jusqu'au prochain changement de thème)
 	myColor() {
-		return this.settings.color || toHex(getComputedStyle(document.body).getPropertyValue("--color-accent").trim());
+		return this.settings.color || (this.accent ??= toHex(getComputedStyle(document.body).getPropertyValue("--color-accent").trim()));
 	}
 
 	async toggle() {
@@ -523,6 +535,7 @@ class InboxView extends ItemView {
 
 class Tab extends PluginSettingTab {
 	constructor(plugin) { super(plugin.app, plugin); this.plugin = plugin; }
+	hide() { if (this.plugin.inboxFor !== this.plugin.settings.author) this.plugin.scanAll(); }
 	display() {
 		this.containerEl.empty();
 		new Setting(this.containerEl).setName("Auteur").setDesc("Nom écrit dans les nouveaux commentaires.")
@@ -550,4 +563,4 @@ class Tab extends PluginSettingTab {
 	}
 }
 
-Object.assign(module.exports, { parse, enabled, setProps, commentsKey, mentionRe, stack }); // pour selftest.js
+Object.assign(module.exports, { parse, enabled, setProps, commentsKey, mentionRe, stack, clean, line }); // pour selftest.js

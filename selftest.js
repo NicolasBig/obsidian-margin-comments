@@ -44,3 +44,20 @@ console.log("✓ selftest OK");
 	assert.deepEqual(stack(it, 2), [4, 62, 120]); // la 3e reste à 120, les autres remontent
 	assert.deepEqual(stack([{ y: 10, h: 50 }, { y: 20, h: 50 }], 1), [-38, 20]); // la carte focus garde sa hauteur, même en haut de note
 }
+
+// du code n'est jamais un commentaire : R écrit x %% 2 (modulo), comme Obsidian qui ne masque pas %% dans le code
+{
+	assert.equal(parse("ok `x %% 2 == 0 %%` fin").length, 0); // code en ligne
+	assert.equal(parse("```r\nif (x %% 2 == 0) y <- x %% 3\n```\n%%vrai%%").length, 1); // bloc de code
+	assert.equal(parse("```r\nif (x %% 2 == 0) y <- x %% 3\n```\n%%vrai%%")[0].root.text, "vrai");
+	assert.equal(parse("~~~\na %%b%%\n").length, 0); // bloc non fermé : jusqu'à la fin, comme Obsidian
+}
+assert.equal(parse("==a==%%ab12 Marie · 2026-11-23 : lancer `make` ici%%")[0].root.text, "lancer `make` ici"); // code dans le commentaire : gardé
+
+// un commentaire qui finit par « % » le garde, et « %%% » ne casse pas le commentaire
+{
+	const { clean, line } = require("./main.js");
+	const back = (txt) => { const d = "==x==" + line({ id: "ab12", author: "A", date: "2026-01-01", text: clean(txt) }), t = parse(d); return [t.length, t[0].root.text.trim(), d.slice(t[0].root.to)]; };
+	assert.deepEqual(back("rendement de 50%"), [1, "rendement de 50%", ""]);
+	assert.deepEqual(back("a %%% b"), [1, "a % b", ""]);
+}

@@ -66,11 +66,11 @@ body:not(.nc-off) .markdown-source-view.mod-cm6 .cm-editor.nc-has .cm-sizer {
 /* Boutons par-dessus l'en-tête : ils n'écrasent pas le nom quand ils sont cachés. */
 .nc-btns { position: absolute; top: -2px; right: 0; background: var(--background-primary); display: flex; gap: 2px; opacity: 0; transition: opacity 120ms ease; }
 .nc-card:hover .nc-btns, .nc-card.is-active .nc-btns { opacity: 1; }
+.nc-card.is-active .nc-btns { background: color-mix(in srgb, var(--nc-color) 8%, var(--background-primary)); } /* même fond que la carte */
 .nc-btns .clickable-icon { padding: 2px; }
 .nc-btns .svg-icon { width: 14px; height: 14px; }
 .nc-text { margin-top: 4px; white-space: pre-wrap; color: var(--text-normal); user-select: text; }
 
-/* Le passage commenté (en plus du surlignage natif ==…==). */
 /* Le passage commenté : la couleur de l'auteur, pâle ; plus soutenue quand la carte est sélectionnée. */
 .nc-hl {
 	background-color: color-mix(in srgb, var(--nc-color) 22%, transparent);
