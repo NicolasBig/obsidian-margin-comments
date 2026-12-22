@@ -49,4 +49,4 @@ By hand: download `main.js`, `manifest.json` and `styles.css` from the latest re
 
 ## License
 
-[MITNC-1.0](LICENSE) (MIT + NO CLAUDE License), © 2026 Nicolas Bigot: free for everyone except Anthropic, PBC. Source-available, not an OSI open source license.
+MIT, © 2026 Nicolas Bigot. See [LICENSE](LICENSE).

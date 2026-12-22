@@ -1,5 +1,5 @@
 // Commentaires en marge (Margin comments) — commentaires natifs Obsidian dans la marge.
-// Auteur : Nicolas Bigot. Licence MITNC-1.0, voir LICENSE.
+// Auteur : Nicolas Bigot. Licence MIT, voir LICENSE.
 // Format : ==passage==%%id Auteur · AAAA-MM-JJ : texte%%   (réponse = même id ; ✓ après l'id = résolu)
 // Un %%texte%% sans id est aussi affiché (carte simple).
 // En plus : @Prénom dans un commentaire → panneau « Pour moi » de la personne ;
